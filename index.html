@@ -15,7 +15,7 @@ h1{font-size:23px;margin:0;line-height:1.2}.sub{font-size:12px;color:var(--muted
 .status{font-size:12px;background:#ede8d7;color:#6f572b;padding:4px 10px;border-radius:20px;white-space:nowrap}
 main{flex:1;display:flex;flex-direction:column;min-height:0}
 .intro{padding:38px 0 22px;text-align:center}.intro h2{font-size:clamp(25px,5vw,38px);margin:0 0 5px}.intro p{margin:0;color:var(--muted);font-size:15px}
-.prompts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0 28px}
+.en{display:block;direction:ltr;unicode-bidi:isolate;font-family:Arial,sans-serif;color:var(--muted);line-height:1.5}.intro .en-title{font-size:19px;font-weight:600;color:var(--green);margin:0 0 12px}.intro .en-desc{font-size:14px;margin-top:4px}.prompt .en-topic{font-size:14px;font-weight:600;color:var(--green);margin-top:8px}.prompt .en-question{font-size:12px;margin-top:3px}.bubble .welcome-en{display:block;direction:ltr;text-align:left;font-size:14px;color:var(--muted);line-height:1.65;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);white-space:normal}.prompts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:10px 0 28px}
 button{font:inherit;cursor:pointer;border:0}button:focus-visible,textarea:focus-visible{outline:3px solid #b5ae78;outline-offset:2px}
 .prompt{background:white;border:1px solid var(--line);border-radius:14px;text-align:right;padding:16px;color:var(--ink);transition:.15s}
 .prompt:hover{border-color:var(--green);background:#edf5f0}.prompt b{display:block;font-size:15px}.prompt small{color:var(--muted);font-size:12px}
@@ -44,21 +44,21 @@ textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inh
 <div class="access">
 <label for="accessCode">رمز الدخول · Access code</label>
 <input type="password" id="accessCode" dir="ltr" autocomplete="off" placeholder="Enter your private access code" maxlength="256">
-<small>للاختبار الخاص فقط</small>
+<small>للاختبار الخاص فقط<span class="en" lang="en" dir="ltr">Private testing only</span></small>
 </div>
 <main>
-<section class="intro"><h2>تعلّم العربية مع فصيح</h2><p>تدرّب على المحادثة، واكتشف قواعد اللغة العربية.</p></section>
+<section class="intro"><h2>تعلّم العربية مع فصيح</h2><div class="en en-title" lang="en" dir="ltr">Learn Arabic with Faseeh</div><p>تدرّب على المحادثة، واكتشف قواعد اللغة العربية.</p><p class="en en-desc" lang="en" dir="ltr">Practice conversation and explore Arabic grammar.</p></section>
 <div class="prompts" aria-label="أسئلة مقترحة">
-<button class="prompt" data-question="ما الفرق بين النكرة والمعرفة؟"><b>النحو والصرف</b><small>ما الفرق بين النكرة والمعرفة؟</small></button>
-<button class="prompt" data-question="لنبدأ محادثة باللغة العربية."><b>المحادثة</b><small>تدرّب باللغة العربية</small></button>
-<button class="prompt" data-question="كيف أقول شكراً باللغة الملايوية؟"><b>المفردات والترجمة</b><small>تعلّم كلمات جديدة</small></button>
+<button class="prompt" data-question="ما الفرق بين النكرة والمعرفة؟"><b>النحو والصرف</b><small>ما الفرق بين النكرة والمعرفة؟</small><span class="en en-topic" lang="en" dir="ltr">Grammar &amp; morphology</span><span class="en en-question" lang="en" dir="ltr">What is the difference between indefinite and definite nouns?</span></button>
+<button class="prompt" data-question="لنبدأ محادثة باللغة العربية."><b>المحادثة</b><small>تدرّب باللغة العربية</small><span class="en en-topic" lang="en" dir="ltr">Conversation</span><span class="en en-question" lang="en" dir="ltr">Let’s start a conversation in Arabic.</span></button>
+<button class="prompt" data-question="كيف أقول شكراً باللغة الملايوية؟"><b>المفردات والترجمة</b><small>تعلّم كلمات جديدة</small><span class="en en-topic" lang="en" dir="ltr">Vocabulary &amp; translation</span><span class="en en-question" lang="en" dir="ltr">How do I say “thank you” in Malay?</span></button>
 </div>
 <div id="chat" class="chat" role="log" aria-live="polite" aria-label="المحادثة"></div>
 </main>
 <div class="composer">
 <form id="form">
-<textarea id="input" rows="1" aria-label="اكتب سؤالك" placeholder="اكتب سؤالك هنا..." dir="rtl" maxlength="2000"></textarea>
-<button class="send" id="send" type="submit" disabled>إرسال</button>
+<textarea id="input" rows="1" aria-label="اكتب سؤالك · Type your question" placeholder="اكتب سؤالك هنا... · Type your question..." dir="rtl" maxlength="2000"></textarea>
+<button class="send" id="send" type="submit" disabled>إرسال · Send</button>
 </form>
 <p class="note">اختبار خاص للبالغين (18+) · لا تشارك معلومات شخصية أو حساسة · Private AI test; do not share sensitive information.</p>
 <button class="clear" id="clear" type="button">محادثة جديدة · New chat</button>
@@ -73,12 +73,14 @@ const access=document.getElementById('accessCode');
 const clear=document.getElementById('clear');
 const prompts=[...document.querySelectorAll('[data-question]')];
 const welcome='السلام عليكم! أنا فصيح، مساعدك لتعلّم اللغة العربية. أدخل رمز الدخول أعلاه، ثم اطرح سؤالك.';
+const welcomeEnglish='Peace be upon you! I’m Faseeh, your Arabic learning assistant. Enter the access code above, then ask me a question.';
 let busy=false;
 
-function addMessage(role,text){
+function addMessage(role,text,translation){
  const m=document.createElement('div');m.className='message '+role;
- const who=document.createElement('span');who.className='who';who.textContent=role==='user'?'أنت':'فصيح';
+ const who=document.createElement('span');who.className='who';who.textContent=role==='user'?'أنت · You':'فصيح · Faseeh';
  const b=document.createElement('div');b.className='bubble';b.dir='auto';b.textContent=text;
+ if(translation){const en=document.createElement('span');en.className='welcome-en';en.lang='en';en.dir='ltr';en.textContent=translation;b.append(en);}
  m.append(who,b);chat.append(m);
  return m;
 }
@@ -89,7 +91,7 @@ function update(){
  access.disabled=busy;
  input.disabled=busy;
 }
-function reset(){chat.replaceChildren();addMessage('assistant',welcome);input.value='';update()}
+function reset(){chat.replaceChildren();addMessage('assistant',welcome,welcomeEnglish);input.value='';update()}
 function showEnd(){chat.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})}
 async function submitMessage(question){
  const text=question.trim();
