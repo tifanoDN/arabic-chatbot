@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#163e36">
+<meta name="theme-color" content="#171e1c">
+<script>try{if(localStorage.getItem("faseeh-theme")==="light")document.documentElement.dataset.theme="light"}catch{}</script>
 <title>فصيح | Faseeh</title>
 <style>
 *{box-sizing:border-box} :root{--green:#205a4b;--deep:#163e36;--paper:#f7f6f1;--ink:#213a34;--muted:#687a73;--line:#dce6df}
@@ -33,13 +34,48 @@ textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inh
 .access label{font-size:13px;font-weight:bold;color:var(--deep)}.access input{flex:1;min-width:130px;background:white;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;color:var(--ink)}.access input:focus-visible{outline:3px solid #b5ae78;outline-offset:2px}.access small{color:var(--muted);font-size:11px}
 .clear{color:var(--green);background:transparent;font-size:13px;padding:6px 0}
 @media(max-width:620px){.app{padding:14px}.prompts{grid-template-columns:1fr;gap:8px}.prompt{padding:10px 13px}.intro{padding:25px 0 13px}.message{max-width:94%}.send{padding:10px 12px}}
+
+/* Low-glare dark theme, and a muted light alternative. */
+:root{
+ color-scheme:dark;
+ --paper:#171e1c; --surface:#222d29; --panel:#1d2824; --field:#19221e;
+ --ink:#d5dfd8; --muted:#a4b4ab; --green:#a7c8b5; --deep:#2d5141;
+ --line:#34433c; --hover:#2b3932; --user:#315244; --user-ink:#e1eae3;
+ --logo:#344e3f; --logo-ink:#e5dab2; --badge-bg:#39372b; --badge-ink:#d9c99b;
+ --focus:#b5aa75; --shadow:#0b120d25;
+}
+:root[data-theme="light"]{
+ color-scheme:light;
+ --paper:#e7e4da; --surface:#efede5; --panel:#dedfd5; --field:#f1eee7;
+ --ink:#283c33; --muted:#53675c; --green:#315e4c; --deep:#345c4b;
+ --line:#c3c9bd; --hover:#dce6d9; --user:#315847; --user-ink:#f1efe7;
+ --logo:#345c4b; --logo-ink:#f0dfad; --badge-bg:#e0d7c1; --badge-ink:#68552b;
+ --focus:#84733a; --shadow:#133a2810;
+}
+.logo{background:var(--logo);color:var(--logo-ink)}
+.status{background:var(--badge-bg);color:var(--badge-ink)}
+.prompt,.bubble,.composer form{background:var(--surface)}
+.prompt:hover{background:var(--hover)}
+.user .bubble{background:var(--user);color:var(--user-ink)}
+.access{background:var(--panel)}
+.access input{background:var(--field);color:var(--ink)}
+.access label{color:var(--green)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+.send{color:var(--user-ink);background:var(--deep)}
+.composer form{box-shadow:0 4px 18px var(--shadow)}
+button:focus-visible,textarea:focus-visible,.access input:focus-visible{outline-color:var(--focus)}
+.header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.theme-toggle{background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:12px;line-height:1.4;padding:8px 12px;border-radius:10px;white-space:nowrap}
+.theme-toggle:hover{background:var(--hover)}
+@media(max-width:620px){.header-actions{gap:5px}.theme-toggle{padding:7px 8px}.status{font-size:10px}.brand{gap:8px}.logo{width:40px;height:40px}.brand .sub{font-size:10px}}
+
 </style>
 </head>
 <body>
 <div class="app">
 <header>
 <div class="brand"><div class="logo" aria-hidden="true">ف</div><div><h1>فصيح</h1><p class="sub">Faseeh · Arabic learning assistant</p></div></div>
-<span class="status" role="status">اختبار خاص / Private test</span>
+<div class="header-actions"><span class="status" role="status">اختبار خاص / Private test</span><button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" dir="ltr">☀ Light</button></div>
 </header>
 <div class="access">
 <label for="accessCode">رمز الدخول · Access code</label>
@@ -65,6 +101,20 @@ textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inh
 </div>
 </div>
 <script>
+const themeToggle=document.getElementById('themeToggle');
+function syncTheme(){
+ const dark=document.documentElement.dataset.theme!=='light';
+ themeToggle.textContent=dark?'☀ Light':'☾ Dark';
+ themeToggle.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+ document.querySelector('meta[name="theme-color"]').content=dark?'#171e1c':'#e7e4da';
+}
+themeToggle.addEventListener('click',()=>{
+ const next=document.documentElement.dataset.theme==='light'?'dark':'light';
+ document.documentElement.dataset.theme=next;
+ try{localStorage.setItem('faseeh-theme',next)}catch{}
+ syncTheme();
+});
+syncTheme();
 const API_URL = 'https://faseeh-chatbot.latizarah2014.workers.dev/';
 const chat=document.getElementById('chat');
 const input=document.getElementById('input');
