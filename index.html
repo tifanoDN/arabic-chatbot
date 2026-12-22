@@ -69,6 +69,18 @@ button:focus-visible,textarea:focus-visible,.access input:focus-visible{outline-
 .theme-toggle:hover{background:var(--hover)}
 @media(max-width:620px){.header-actions{gap:5px}.theme-toggle{padding:7px 8px}.status{font-size:10px}.brand{gap:8px}.logo{width:40px;height:40px}.brand .sub{font-size:10px}}
 
+.voice-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-start;margin:7px 2px 0}
+.mic{display:flex;align-items:center;gap:5px;justify-content:center;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:9px 12px;min-height:42px;white-space:nowrap;font-size:13px}
+.mic:hover{background:var(--hover)}.mic:disabled{opacity:.5;cursor:not-allowed}
+.mic[aria-pressed="true"]{background:#783e39;color:#f6e5e2;border-color:#ad6a62}
+.voice-select{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:9px;font:inherit;font-size:12px;padding:5px 8px;max-width:100%}
+.voice-controls label,.voice-status{font-size:12px;color:var(--muted)}.voice-status{flex:1;min-width:150px;line-height:1.45}
+.voice-note{font-size:11px;color:var(--muted);margin:4px 2px 0;line-height:1.4}
+@media(max-width:620px){.composer form{gap:6px;padding:7px}.mic{padding:8px;min-width:42px}.mic .mic-label{display:none}.voice-controls{gap:5px}.voice-status{flex-basis:100%}.send{font-size:12px;white-space:nowrap}.voice-note{font-size:10px}}
+.audio-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 2px 0;font-size:12px;color:var(--muted)}
+.audio-controls label{display:flex;align-items:center;gap:5px;cursor:pointer}.audio-controls input{accent-color:var(--deep)}
+.listen-button,.audio-stop{border:1px solid var(--line);background:var(--panel);color:var(--green);border-radius:9px;padding:5px 10px;font:inherit;font-size:12px}
+.listen-button:hover,.audio-stop:hover{background:var(--hover)}.listen-button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -94,8 +106,19 @@ button:focus-visible,textarea:focus-visible,.access input:focus-visible{outline-
 <div class="composer">
 <form id="form">
 <textarea id="input" rows="1" aria-label="اكتب سؤالك · Type your question" placeholder="اكتب سؤالك هنا... · Type your question..." dir="rtl" maxlength="2000"></textarea>
+<button class="mic" id="mic" type="button" aria-label="Start microphone" aria-pressed="false" title="Speak your question"><span aria-hidden="true">🎙</span><span class="mic-label" id="micLabel">Speak</span></button>
 <button class="send" id="send" type="submit" disabled>إرسال · Send</button>
 </form>
+<div class="voice-controls">
+<label for="voiceLanguage">لغة الصوت · Voice language</label>
+<select id="voiceLanguage" class="voice-select" dir="ltr"><option value="ar-SA">العربية · Arabic</option><option value="en-US">English</option><option value="ms-MY">Bahasa Melayu</option></select>
+<span id="voiceStatus" class="voice-status" role="status" aria-live="polite">Tap the microphone, speak, and your question is sent automatically.</span>
+</div>
+<div class="audio-controls">
+<label><input id="autoSpeak" type="checkbox" checked>🔊 Speak voice replies · اقرأ الردّ صوتيًا</label>
+<button class="audio-stop" id="audioStop" type="button" hidden>■ Stop audio</button>
+</div>
+<p class="voice-note">Voice services may process audio or text remotely. Avoid sensitive information.</p>
 <p class="note">اختبار خاص للبالغين (18+) · لا تشارك معلومات شخصية أو حساسة · Private AI test; do not share sensitive information.</p>
 <button class="clear" id="clear" type="button">محادثة جديدة · New chat</button>
 </div>
@@ -125,36 +148,100 @@ const prompts=[...document.querySelectorAll('[data-question]')];
 const welcome='السلام عليكم! أنا فصيح، مساعدك لتعلّم اللغة العربية. أدخل رمز الدخول أعلاه، ثم اطرح سؤالك.';
 const welcomeEnglish='Peace be upon you! I’m Faseeh, your Arabic learning assistant. Enter the access code above, then ask me a question.';
 let busy=false;
+const mic=document.getElementById('mic');
+const micLabel=document.getElementById('micLabel');
+const voiceLanguage=document.getElementById('voiceLanguage');
+const voiceStatus=document.getElementById('voiceStatus');
+const SpeechRecognitionAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
+const synth=window.speechSynthesis;
+const SpeechUtterance=window.SpeechSynthesisUtterance;
+const autoSpeak=document.getElementById('autoSpeak');
+const audioStop=document.getElementById('audioStop');
+const speechSupported=!!(synth&&SpeechUtterance);
+let speechVersion=0, activeSpeech=null;
+autoSpeak.disabled=!speechSupported;
+function stopAudio(){
+ speechVersion++;activeSpeech=null;audioStop.hidden=true;
+ if(speechSupported)synth.cancel();
+}
+function speakReply(text){
+ if(!speechSupported){voiceMessage('Speech playback is not supported in this browser.');return}
+ if(listening){voiceMessage('Stop the microphone before listening to a reply.');return}
+ stopAudio();
+ const arabicLines=text.split(/\n+/).filter(line=>/\p{Script=Arabic}/u.test(line));
+ const spoken=(arabicLines.length?arabicLines.join('\n'):text).replace(/[*#`]/g,'').trim();
+ if(!spoken)return;
+ const lang=arabicLines.length?'ar-SA':(voiceLanguage.value==='ms-MY'?'ms-MY':'en-US');
+ const voices=synth.getVoices();
+ const voice=voices.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(lang.slice(0,2)));
+ if(voices.length&&!voice&&lang==='ar-SA'){
+  voiceMessage('No Arabic voice found. Add an Arabic text-to-speech voice in your device settings, or try another browser.');return;
+ }
+ const utterance=new SpeechUtterance(spoken.slice(0,4000));
+ utterance.lang=lang;
+ if(voice)utterance.voice=voice;
+ utterance.rate=0.9;
+ const version=speechVersion;
+ activeSpeech=utterance;audioStop.hidden=false;
+ voiceMessage('Faseeh is speaking… · فصيح يتحدّث');
+ utterance.onend=()=>{
+  if(version!==speechVersion)return;
+  activeSpeech=null;audioStop.hidden=true;
+  voiceMessage('Tap the microphone to reply. · اضغط على الميكروفون للرد');
+ };
+ utterance.onerror=()=>{
+  if(version!==speechVersion)return;
+  activeSpeech=null;audioStop.hidden=true;
+  voiceMessage('Audio playback unavailable. Tap Listen to retry or check your device’s speech voices.');
+ };
+ try{synth.speak(utterance)}catch(error){utterance.onerror()}
+}
+audioStop.addEventListener('click',()=>{stopAudio();voiceMessage('Audio stopped. Tap the microphone to reply.')});
+autoSpeak.addEventListener('change',()=>{if(!autoSpeak.checked){stopAudio();voiceMessage('Automatic voice replies are off.')}});
+let listening=false, activeRecognition=null;
+function voiceMessage(text){voiceStatus.textContent=text}
+if(!SpeechRecognitionAPI)voiceMessage('Voice input is not supported in this browser. Try Chrome or type your question.');
 
-function addMessage(role,text,translation){
+function addMessage(role,text,translation,canListen=false){
  const m=document.createElement('div');m.className='message '+role;
  const who=document.createElement('span');who.className='who';who.textContent=role==='user'?'أنت · You':'فصيح · Faseeh';
  const b=document.createElement('div');b.className='bubble';b.dir='auto';b.textContent=text;
  if(translation){const en=document.createElement('span');en.className='welcome-en';en.lang='en';en.dir='ltr';en.textContent=translation;b.append(en);}
- m.append(who,b);chat.append(m);
+ m.append(who,b);
+ if(canListen&&speechSupported){
+  const listen=document.createElement('button');listen.className='listen-button';listen.type='button';listen.textContent='🔊 Listen · استمع';
+  listen.addEventListener('click',()=>speakReply(text));m.append(listen);
+ }
+ chat.append(m);
  return m;
 }
 function update(){
- send.disabled=busy||!input.value.trim()||!access.value;
- prompts.forEach(b=>{b.disabled=busy;});
- clear.disabled=busy;
- access.disabled=busy;
- input.disabled=busy;
+ send.disabled=busy||listening||!input.value.trim()||!access.value;
+ prompts.forEach(b=>{b.disabled=busy||listening;});
+ clear.disabled=busy||listening;
+ access.disabled=busy||listening;
+ input.disabled=busy||listening;
+ voiceLanguage.disabled=busy||listening||!SpeechRecognitionAPI;
+ mic.disabled=busy||!SpeechRecognitionAPI;
+ mic.setAttribute('aria-pressed',String(listening));
+ mic.setAttribute('aria-label',listening?'Stop listening and send':'Start microphone');
+ micLabel.textContent=listening?'Stop & send':'Speak';
 }
-function reset(){chat.replaceChildren();addMessage('assistant',welcome,welcomeEnglish);input.value='';update()}
+function reset(){stopAudio();chat.replaceChildren();addMessage('assistant',welcome,welcomeEnglish,true);input.value='';update()}
 function showEnd(){chat.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})}
-async function submitMessage(question){
+async function submitMessage(question,fromVoice=false){
  const text=question.trim();
- if(!text||busy)return;
+ if(!text||busy||listening)return;
  if(!access.value){access.focus();return}
  if(text.length>2000){addMessage('assistant','الرسالة طويلة جداً. Please use 2,000 characters or fewer.');return}
  const accessCode=access.value;
+ stopAudio();
  addMessage('user',text);
  input.value='';busy=true;update();
  const waiting=addMessage('assistant','لحظة من فضلك... · Thinking…');showEnd();
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),60000);
- let answer;
+ let answer, successful=false;
  try{
   const response=await fetch(API_URL,{
    method:'POST',headers:{'Content-Type':'application/json'},
@@ -171,7 +258,7 @@ async function submitMessage(question){
    if(code===429)answer+=' The free API quota may be exhausted. Try again later.';
    if(code===401||code===403)answer+=' Please check Gemini API key and account eligibility.';
   }else if(typeof data.reply==='string'&&data.reply.trim()){
-   answer=data.reply;
+   answer=data.reply;successful=true;
   }else{
    answer='لم أتلقَّ إجابة. No response received.';
   }
@@ -179,8 +266,9 @@ async function submitMessage(question){
   answer=error.name==='AbortError'?'انتهت مهلة الاتصال. The request timed out. Try again.':'تعذّر الاتصال. Unable to reach the API. Check your connection.';
  }finally{
   clearTimeout(timeout);
-  waiting.remove();addMessage('assistant',answer);
+  waiting.remove();addMessage('assistant',answer,undefined,successful);
   busy=false;update();showEnd();input.focus();
+  if(successful&&fromVoice&&autoSpeak.checked&&speechSupported)speakReply(answer);
  }
 }
 document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();submitMessage(input.value)});
@@ -189,6 +277,73 @@ access.addEventListener('input',update);
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitMessage(input.value)}});
 prompts.forEach(b=>b.addEventListener('click',()=>submitMessage(b.dataset.question)));
 clear.addEventListener('click',reset);
+mic.addEventListener('click',()=>{
+ if(!SpeechRecognitionAPI||busy)return;
+ if(listening&&activeRecognition){
+  voiceMessage('Finishing voice recognition…');
+  try{activeRecognition.stop()}catch{}
+  return;
+ }
+ if(!access.value){
+  voiceMessage('Enter your private access code first.');
+  access.focus();return;
+ }
+ stopAudio();
+ const draft=input.value;
+ const recognition=new SpeechRecognitionAPI();
+ activeRecognition=recognition;
+ let finalText='',failed=false;
+ recognition.lang=voiceLanguage.value;
+ recognition.continuous=false;
+ recognition.interimResults=true;
+ recognition.maxAlternatives=1;
+ listening=true;update();
+ voiceMessage('Listening… تكلّم الآن');
+ recognition.onresult=(event)=>{
+  let final='', interim='';
+  for(let i=0;i<event.results.length;i++){
+   const result=event.results[i];
+   const transcript=result[0].transcript;
+   if(result.isFinal)final+=transcript+' ';
+   else interim+=transcript+' ';
+  }
+  finalText=final.trim();
+  input.value=(final+interim).trim().slice(0,2000);
+ };
+ recognition.onerror=(event)=>{
+  failed=true;
+  input.value=draft;
+  const messages={
+   'not-allowed':'Microphone permission denied. Allow microphone access in your browser.',
+   'service-not-allowed':'Speech recognition service is unavailable in this browser.',
+   'no-speech':'No speech detected. Tap the microphone and try again.',
+   'audio-capture':'No microphone found. Check your device.',
+   'network':'Speech recognition network error. Please try again.',
+   'language-not-supported':'Voice language is not supported. Choose another language.'
+  };
+  voiceMessage(messages[event.error]||'Voice recognition stopped. Please try again.');
+  if(activeRecognition===recognition){activeRecognition=null;listening=false;update()}
+ };
+ recognition.onend=()=>{
+  if(activeRecognition!==recognition)return;
+  activeRecognition=null;listening=false;
+  if(failed){update();return}
+  const spoken=finalText.slice(0,2000);
+  if(spoken){
+   input.value=spoken;update();
+   voiceMessage('Voice question sent. Tap the microphone to speak again.');
+   submitMessage(spoken,true);
+  }else{
+   input.value=draft;update();
+   voiceMessage('No complete speech detected. Please try again.');
+  }
+ };
+ try{recognition.start()}
+ catch(error){
+  activeRecognition=null;listening=false;input.value=draft;update();
+  voiceMessage('Could not start the microphone. Check your browser permissions.');
+ }
+});
 reset();
 </script>
 </body>
