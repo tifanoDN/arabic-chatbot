@@ -29,6 +29,8 @@ button{font:inherit;cursor:pointer;border:0}button:focus-visible,textarea:focus-
 textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inherit;color:var(--ink);background:transparent;min-height:48px}
 .send{background:var(--deep);color:white;padding:10px 17px;border-radius:13px;white-space:nowrap}.send:disabled{opacity:.5;cursor:not-allowed}
 .note{font-size:12px;color:var(--muted);text-align:center;margin:6px 0}
+.access{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#edf3ed;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:18px 0 0}
+.access label{font-size:13px;font-weight:bold;color:var(--deep)}.access input{flex:1;min-width:130px;background:white;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font:inherit;color:var(--ink)}.access input:focus-visible{outline:3px solid #b5ae78;outline-offset:2px}.access small{color:var(--muted);font-size:11px}
 .clear{color:var(--green);background:transparent;font-size:13px;padding:6px 0}
 @media(max-width:620px){.app{padding:14px}.prompts{grid-template-columns:1fr;gap:8px}.prompt{padding:10px 13px}.intro{padding:25px 0 13px}.message{max-width:94%}.send{padding:10px 12px}}
 </style>
@@ -37,8 +39,13 @@ textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inh
 <div class="app">
 <header>
 <div class="brand"><div class="logo" aria-hidden="true">ف</div><div><h1>فصيح</h1><p class="sub">Faseeh · Arabic learning assistant</p></div></div>
-<span class="status" role="status">نسخة تجريبية / Preview</span>
+<span class="status" role="status">اختبار خاص / Private test</span>
 </header>
+<div class="access">
+<label for="accessCode">رمز الدخول · Access code</label>
+<input type="password" id="accessCode" dir="ltr" autocomplete="off" placeholder="Enter your private access code" maxlength="256">
+<small>للاختبار الخاص فقط</small>
+</div>
 <main>
 <section class="intro"><h2>تعلّم العربية مع فصيح</h2><p>تدرّب على المحادثة، واكتشف قواعد اللغة العربية.</p></section>
 <div class="prompts" aria-label="أسئلة مقترحة">
@@ -50,37 +57,86 @@ textarea{width:100%;border:0;resize:none;border-radius:10px;padding:8px;font:inh
 </main>
 <div class="composer">
 <form id="form">
-<textarea id="input" rows="1" aria-label="اكتب سؤالك" placeholder="اكتب سؤالك هنا..." dir="auto" maxlength="2000"></textarea>
+<textarea id="input" rows="1" aria-label="اكتب سؤالك" placeholder="اكتب سؤالك هنا..." dir="rtl" maxlength="2000"></textarea>
 <button class="send" id="send" type="submit" disabled>إرسال</button>
 </form>
-<p class="note">واجهة تجريبية — لم يتم ربط الذكاء الاصطناعي بعد. · AI is not connected yet.</p>
+<p class="note">اختبار خاص للبالغين (18+) · لا تشارك معلومات شخصية أو حساسة · Private AI test; do not share sensitive information.</p>
 <button class="clear" id="clear" type="button">محادثة جديدة · New chat</button>
 </div>
 </div>
 <script>
+const API_URL = 'https://faseeh-chatbot.latizarah2014.workers.dev/';
 const chat=document.getElementById('chat');
 const input=document.getElementById('input');
 const send=document.getElementById('send');
-const welcome='السلام عليكم! أنا فصيح، مساعدك لتعلّم اللغة العربية. هذه واجهة تجريبية قبل ربط الذكاء الاصطناعي.';
+const access=document.getElementById('accessCode');
+const clear=document.getElementById('clear');
+const prompts=[...document.querySelectorAll('[data-question]')];
+const welcome='السلام عليكم! أنا فصيح، مساعدك لتعلّم اللغة العربية. أدخل رمز الدخول أعلاه، ثم اطرح سؤالك.';
+let busy=false;
+
 function addMessage(role,text){
  const m=document.createElement('div');m.className='message '+role;
  const who=document.createElement('span');who.className='who';who.textContent=role==='user'?'أنت':'فصيح';
  const b=document.createElement('div');b.className='bubble';b.dir='auto';b.textContent=text;
  m.append(who,b);chat.append(m);
+ return m;
 }
-function reset(){chat.replaceChildren();addMessage('assistant',welcome);input.value='';send.disabled=true}
-function submitMessage(question){
- const text=question.trim();if(!text)return;
+function update(){
+ send.disabled=busy||!input.value.trim()||!access.value;
+ prompts.forEach(b=>{b.disabled=busy;});
+ clear.disabled=busy;
+ access.disabled=busy;
+ input.disabled=busy;
+}
+function reset(){chat.replaceChildren();addMessage('assistant',welcome);input.value='';update()}
+function showEnd(){chat.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'})}
+async function submitMessage(question){
+ const text=question.trim();
+ if(!text||busy)return;
+ if(!access.value){access.focus();return}
+ if(text.length>2000){addMessage('assistant','الرسالة طويلة جداً. Please use 2,000 characters or fewer.');return}
+ const accessCode=access.value;
  addMessage('user',text);
- input.value='';send.disabled=true;
- addMessage('assistant','تم استلام رسالتك. سنربط هذه الواجهة بالذكاء الاصطناعي في الخطوة القادمة.\nMessage received. AI responses will be enabled in the next step.');
- chat.lastElementChild.scrollIntoView({behavior:'smooth',block:'nearest'});
+ input.value='';busy=true;update();
+ const waiting=addMessage('assistant','لحظة من فضلك... · Thinking…');showEnd();
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),60000);
+ let answer;
+ try{
+  const response=await fetch(API_URL,{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({message:text,accessCode}),
+   signal:controller.signal
+  });
+  const data=await response.json();
+  if(response.status===403){
+   answer='رمز الدخول غير صحيح. Incorrect access code. Please check it above.';
+   access.value='';
+  }else if(!response.ok){
+   const code=Number.isInteger(data.status)?data.status:response.status;
+   answer='تعذّر الاتصال بالذكاء الاصطناعي. AI request failed ('+code+').';
+   if(code===429)answer+=' The free API quota may be exhausted. Try again later.';
+   if(code===401||code===403)answer+=' Please check Gemini API key and account eligibility.';
+  }else if(typeof data.reply==='string'&&data.reply.trim()){
+   answer=data.reply;
+  }else{
+   answer='لم أتلقَّ إجابة. No response received.';
+  }
+ }catch(error){
+  answer=error.name==='AbortError'?'انتهت مهلة الاتصال. The request timed out. Try again.':'تعذّر الاتصال. Unable to reach the API. Check your connection.';
+ }finally{
+  clearTimeout(timeout);
+  waiting.remove();addMessage('assistant',answer);
+  busy=false;update();showEnd();input.focus();
+ }
 }
 document.getElementById('form').addEventListener('submit',e=>{e.preventDefault();submitMessage(input.value)});
-input.addEventListener('input',()=>{send.disabled=!input.value.trim()});
+input.addEventListener('input',update);
+access.addEventListener('input',update);
 input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitMessage(input.value)}});
-document.querySelectorAll('[data-question]').forEach(b=>b.addEventListener('click',()=>submitMessage(b.dataset.question)));
-document.getElementById('clear').addEventListener('click',reset);
+prompts.forEach(b=>b.addEventListener('click',()=>submitMessage(b.dataset.question)));
+clear.addEventListener('click',reset);
 reset();
 </script>
 </body>
